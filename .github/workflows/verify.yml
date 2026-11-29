@@ -1,0 +1,43 @@
+name: Verify Lean 4 Proof
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Clone open-math-agents
+        run: |
+          git clone --depth 1 https://github.com/lefttosolve2/open-math-agents.git /tmp/oma
+          cp proofs/Erdos1052.erdos_1052.R3.H2.R14.H1.lean /tmp/oma/proofs/
+
+      - name: Run official linter
+        working-directory: /tmp/oma
+        run: |
+          python3 -I tools/lint.py proofs/Erdos1052.erdos_1052.R3.H2.R14.H1.lean data/catalog.json
+
+      - name: Install elan
+        run: |
+          curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Setup formal-conjectures and Mathlib cache
+        working-directory: /tmp/oma
+        run: |
+          WANT="$(python3 -I -c 'import json;print(json.load(open("data/catalog.json"))["meta"]["upstreamCommit"])')"
+          git clone --filter=blob:none https://github.com/google-deepmind/formal-conjectures .oma/formal-conjectures
+          git -C .oma/formal-conjectures fetch --depth 1 origin "$WANT" || git -C .oma/formal-conjectures fetch origin
+          git -C .oma/formal-conjectures checkout -q "$WANT"
+          cd .oma/formal-conjectures
+          lake exe cache get
+
+      - name: Run official Lean 4 checker and axiom audit
+        working-directory: /tmp/oma
+        run: |
+          tools/check.sh proofs/Erdos1052.erdos_1052.R3.H2.R14.H1.lean

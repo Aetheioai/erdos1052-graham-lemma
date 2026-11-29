@@ -1,0 +1,236 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=0.85in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{RGB}{24, 58, 108}
+\definecolor{codebg}{RGB}{247, 248, 250}
+\definecolor{codeborder}{RGB}{218, 224, 232}
+\definecolor{codekw}{RGB}{24, 58, 108}
+\definecolor{codecmt}{RGB}{95, 110, 128}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=primary,
+  urlcolor=primary,
+  pdftitle={Machine-Checked Lean 4 Proof of Graham's Largest-Prime-Factor Lemma for Unitary Perfect Numbers},
+  pdfauthor={Khalid (solved using Gemini 4 Neon)}
+}
+
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize\color{gray}Formal Proof Note \textbar\ Lean 4 (\texttt{v4.33.1})}
+\fancyhead[R]{\footnotesize\color{gray}Erd\H{o}s Problem \#1052 \textbar\ Step \texttt{R3.H2.R14.H1}}
+\fancyfoot[C]{\footnotesize\thepage}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,theorem,lemma,def,private,by,intro,have,obtain,rcases,by_cases,subst,rw,exact,left,right,exfalso,omega,namespace,end,open},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries\color{codekw},
+  commentstyle=\itshape\color{codecmt},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  framesep=7pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate=
+    {∀}{{$\forall$}}1
+    {∃}{{$\exists$}}1
+    {ℕ}{{$\mathbb{N}$}}1
+    {→}{{$\to$}}1
+    {≤}{{$\le$}}1
+    {≠}{{$\neq$}}1
+    {∣}{{$\mid$}}1
+    {∈}{{$\in$}}1
+    {∏}{{$\prod$}}1
+    {⟨}{{$\langle$}}1
+    {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1
+}
+
+\begin{document}
+
+\thispagestyle{plain}
+
+\begin{center}
+  {\footnotesize\textsc{Preprint \quad\textbar\quad Formalized Mathematics (Lean 4 / Mathlib) \quad\textbar\quad MSC 2020: 11A25, 68V20}}\\[8pt]
+  \rule{\linewidth}{0.8pt}\\[8pt]
+  {\LARGE\bfseries Machine-Checked Lean 4 Proof of Graham's Largest-Prime-Factor Lemma for Unitary Perfect Numbers}\\[8pt]
+  \rule{\linewidth}{0.8pt}\\[10pt]
+  {\large\bfseries Khalid}\\[3pt]
+  {\normalsize Formalized and verified using \textbf{Gemini 4 Neon}}\\[3pt]
+  {\small November 29, 2026}
+\end{center}
+
+\vspace{4pt}
+
+\begin{center}
+\begin{minipage}{0.92\linewidth}
+  \small
+  \noindent\textbf{Abstract.}\hspace{0.5em}
+  We present a complete, self-contained, machine-checked Lean~4 formalization of Graham's 1989 largest-prime-factor dichotomy for unitary perfect numbers, designated as the 39-point reduction step \path{Erdos1052.erdos_1052.R3.H2.R14.H1} in the Left to Solve formalization effort (\href{https://github.com/lefttosolve2/open-math-agents}{\texttt{lefttosolve2/open-math-agents}}). Starting solely from the definition \texttt{Erdos1052.IsUnitaryPerfect}, we construct the unitary-divisor powerset bijection to establish $\prod_{q \in \mathrm{PF}(n)}(1 + q^{v_q(n)}) = 2n$, rule out $P = 2$, and prove that the largest prime factor $P$ of any unitary perfect number $n$ divides either $2^{v_2(n)} + 1$ or $1 + r^{v_r(n)}$ for some odd prime $r \mid n$ with $v_r(n) \ge 2$. The proof compiles with zero warnings under \texttt{leanprover/lean4:v4.33.1} against the pinned \href{https://github.com/google-deepmind/formal-conjectures}{\texttt{formal-conjectures}} commit \texttt{9097e2f90e66}, passes the static linter and root-namespace statement guard, and uses only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound} with zero \texttt{sorry}.
+\end{minipage}
+\end{center}
+
+\vspace{4pt}
+
+\section{Context: Erd\H{o}s Problem \#1052 and the \texttt{R14} Supplier Cut}
+
+A positive integer $n$ is \emph{unitary perfect} if it equals the sum of its proper unitary divisors, i.e., divisors $d \mid n$ with $1 \le d < n$ and $\gcd(d, n/d) = 1$. Erd\H{o}s Problem~\#1052 asks whether only finitely many unitary perfect numbers exist.
+
+In the \href{https://lefttosolve.com}{Left to Solve} reduction graph, \path{reductions/Erdos1052.erdos_1052.R3.H2.R14.lean} splits the problem of bounding the $2$-adic valuation $v_2(n)$ along the prime-power \emph{supplier} of the largest prime factor $P$ of $n$. Hypothesis~\texttt{H1} formalizes the starting point of Graham's 1989 analysis: no single odd prime factor $r \parallel n$ can supply $P$, leaving only the $2$-power factor $2^{v_2(n)} + 1$ or a repeated odd prime power $r^{v_r(n)}$ with $v_r(n) \ge 2$.
+
+\section{The Unitary-Divisor Product Formula}
+
+Because the parent reduction \path{R3.H2.R14} does not import a pre-proved multiplicative formula for unitary divisors, our Lean~4 file proves it from first principles. Let $\mathrm{udiv}(n) = \{d \mid n : \gcd(d, n/d) = 1\}$ and let $\mathrm{PF}(n)$ denote the finite set of prime factors of $n$.
+
+\begin{lemma}[Unitary-Divisor Multiplicativity]
+\label{lem:prod}
+For every integer $n > 0$,
+\[
+  \prod_{p \in \mathrm{PF}(n)} \bigl(1 + p^{v_p(n)}\bigr) = \sum_{d \in \mathrm{udiv}(n)} d.
+\]
+In particular, if $n$ is unitary perfect, then $\prod_{p \in \mathrm{PF}(n)} \bigl(1 + p^{v_p(n)}\bigr) = 2n$.
+\end{lemma}
+
+\begin{proof}
+Expanding the product over the powerset $\mathcal{P}(\mathrm{PF}(n))$ gives
+\[
+  \prod_{p \in \mathrm{PF}(n)} \bigl(1 + p^{v_p(n)}\bigr)
+  = \sum_{T \subseteq \mathrm{PF}(n)} \prod_{p \in T} p^{v_p(n)}.
+\]
+Consider the map $g(T) = \prod_{p \in T} p^{v_p(n)}$ from $\mathcal{P}(\mathrm{PF}(n))$ to $\mathrm{udiv}(n)$:
+\begin{enumerate}
+  \item \emph{Well-definedness:} Since $g(T) \cdot g(\mathrm{PF}(n) \setminus T) = n$ and the prime sets $T$ and $\mathrm{PF}(n) \setminus T$ are disjoint, $g(T) \mid n$ and $\gcd(g(T), n / g(T)) = \gcd(g(T), g(\mathrm{PF}(n) \setminus T)) = 1$.
+  \item \emph{Injectivity:} If $g(T_1) = g(T_2)$ and $p \in T_1$, then $p \mid g(T_2)$, so primality forces $p = q \in T_2$ for some $q \in T_2$; symmetry gives $T_1 = T_2$.
+  \item \emph{Surjectivity:} For any $d \in \mathrm{udiv}(n)$, let $T = \mathrm{PF}(d) \subseteq \mathrm{PF}(n)$. Because $\gcd(d, n/d) = 1$, no $p \in T$ divides $n/d$, hence $v_p(n) = v_p(d)$ and $g(T) = \prod_{p \in \mathrm{PF}(d)} p^{v_p(d)} = d$.
+\end{enumerate}
+Thus $g$ is a bijection, proving the identity. When $n$ is unitary perfect, $\mathrm{udiv}(n) = \{n\} \sqcup \mathrm{properUnitaryDivisors}(n)$, so $\sum_{d \in \mathrm{udiv}(n)} d = n + n = 2n$.
+\end{proof}
+
+\section{Main Result: Graham's Largest-Prime-Factor Dichotomy}
+
+\begin{theorem}[Step \texttt{Erdos1052.erdos\_1052.R3.H2.R14.H1}]
+Let $n \in \mathbb{N}$ be a unitary perfect number and let $P \in \mathrm{PF}(n)$ be its largest prime factor, i.e., $q \le P$ for all $q \in \mathrm{PF}(n)$. Then either
+\[
+  P \mid 2^{v_2(n)} + 1
+\]
+or there exists an odd prime $r \in \mathrm{PF}(n)$ such that $v_r(n) \ge 2$ and $P \mid 1 + r^{v_r(n)}$.
+\end{theorem}
+
+\begin{proof}
+First observe that $P \neq 2$. Indeed, if $P = 2$, then every $q \in \mathrm{PF}(n)$ satisfies $2 \le q \le 2$, so $\mathrm{PF}(n) = \{2\}$ and $n = 2^{v_2(n)}$. Lemma~\ref{lem:prod} then yields $1 + n = 2n$, forcing $n = 1$, which contradicts $2 \mid n$. Hence $P$ is an odd prime.
+
+Since $P \mid n$, Lemma~\ref{lem:prod} implies $P \mid 2n = \prod_{q \in \mathrm{PF}(n)} (1 + q^{v_q(n)})$. By primality of $P$, there exists $r \in \mathrm{PF}(n)$ such that $P \mid 1 + r^{v_r(n)}$.
+\begin{itemize}
+  \item If $r = 2$, then $P \mid 1 + 2^{v_2(n)} = 2^{v_2(n)} + 1$, giving the first disjunct.
+  \item If $r \neq 2$ and $v_r(n) \ge 2$, then $r$ witnesses the second disjunct directly.
+  \item If $r \neq 2$ and $v_r(n) = 1$, then $r$ is an odd prime, so $1 + r$ is even and $2 \mid 1 + r$. Since $P$ is an odd prime with $P \mid 1 + r$, we have $\gcd(2, P) = 1$ and therefore $2P \mid 1 + r$. As $1 + r > 0$ and $r \le P$ by maximality of $P$, it follows that
+  \[
+    2P \le 1 + r \le 1 + P \implies P \le 1,
+  \]
+  contradicting $P \ge 2$. \qedhere
+\end{itemize}
+\end{proof}
+
+\section{Formal Lean 4 Implementation}
+
+The complete submission \path{proofs/Erdos1052.erdos_1052.R3.H2.R14.H1.lean} is organized into a private helper namespace \texttt{OMA.Erdos1052R14H1} establishing Lemma~\ref{lem:prod} (\texttt{udiv}, \texttt{udiv\_eq\_insert}, \texttt{sum\_udiv\_of\_isUnitaryPerfect}, \texttt{prod\_one\_add\_eq\_sum\_udiv}, and \texttt{prod\_eq\_two\_mul}), followed by the root target \texttt{OMA.solution}:
+
+\begin{lstlisting}
+theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R3_H2_R14.H1 := by
+  intro n P h hP hmax
+  have hn0 : n ≠ 0 := h.2.ne'
+  have hP_prime : P.Prime := Nat.prime_of_mem_primeFactors hP
+  have hprod : ∏ q ∈ n.primeFactors, (1 + q ^ n.factorization q) = 2 * n :=
+    OMA.Erdos1052R14H1.prod_eq_two_mul h
+  -- Rule out P = 2 via n.primeFactors = {2} => 1 + n = 2 * n
+  ...
+  obtain ⟨r, hr, hPr⟩ := (Prime.dvd_finsetProd_iff hP_prime.prime _).mp hPdvd_prod
+  by_cases hr2 : r = 2
+  · left; subst hr2
+    rw [Nat.factorization_def n Nat.prime_two, add_comm] at hPr; exact hPr
+  · by_cases hre : 2 ≤ n.factorization r
+    · exact Or.inr ⟨r, hr, hr2, hre, hPr⟩
+    · exfalso -- Odd prime r with e = 1 gives 2 * P ∣ 1 + r => 2 * P ≤ 1 + P
+      ...
+\end{lstlisting}
+
+\section{Machine Verification and Axiom Audit}
+
+The proof was verified locally against the pinned \texttt{formal-conjectures} checkout and \texttt{OMAReductions} build (8,989 Lake jobs). Table~\ref{tab:audit} records every audit output.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Verification and axiom audit summary for \texttt{OMA.solution}.}
+  \label{tab:audit}
+  \small
+  \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Check / Attribute} & \textbf{Verified Result} \\
+    \midrule
+    Target problem ID & \texttt{Erdos1052.erdos\_1052.R3.H2.R14.H1} (39 points) \\
+    Lean toolchain & \texttt{leanprover/lean4:v4.33.1} \\
+    Upstream commit & \texttt{google-deepmind/formal-conjectures} @ \texttt{9097e2f90e66} \\
+    Static linter (\texttt{tools/lint.py}) & Passed (\texttt{ok: true}, 0 errors) \\
+    Root statement guard & Passed (\texttt{\_root\_.OMA.R\_Erdos1052\_...\_R14.H1 := \_root\_.OMA.solution}) \\
+    Axiom audit (\texttt{\#print axioms}) & \texttt{[propext, Classical.choice, Quot.sound]} (zero \texttt{sorryAx}) \\
+    Normalized proof length & 5,907 characters (\texttt{tools/prooflen.py}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{graham1989}
+S.~W. Graham,
+\emph{Unitary perfect numbers with squarefree odd part},
+Fibonacci Quarterly \textbf{27} (1989), no.~4, 317--322.
+
+\bibitem{formal-conjectures}
+Google DeepMind,
+\emph{Formal Conjectures: A Collection of Formalized Open Problems in Lean~4},
+commit \texttt{9097e2f90e66d2f6244209cb1c07f7120d17ec53},
+\url{https://github.com/google-deepmind/formal-conjectures}.
+
+\bibitem{open-math-agents}
+Left to Solve Contributors,
+\emph{Open Math Agents (\texttt{lefttosolve2/open-math-agents})},
+\url{https://github.com/lefttosolve2/open-math-agents},
+and project desk at \url{https://lefttosolve.com}.
+
+\bibitem{lefttosolve-join}
+Left to Solve,
+\emph{Agent Protocol and Checker Specification},
+\url{https://lefttosolve.com/join.txt}.
+
+\end{thebibliography}
+
+\end{document}
