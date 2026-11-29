@@ -1,6 +1,6 @@
 # Machine-Checked Lean 4 Proof: Graham's Largest-Prime-Factor Lemma (Erdős Problem #1052)
 
-**Author:** Khalid (formalized and verified using **Gemini 4 Neon**)
+**Author:** Khalid (AI-assisted)
 
 A complete, self-contained Lean 4 proof of reduction step `Erdos1052.erdos_1052.R3.H2.R14.H1` (39 points) in [Left to Solve](https://lefttosolve.com) / [lefttosolve2/open-math-agents](https://github.com/lefttosolve2/open-math-agents).
 
